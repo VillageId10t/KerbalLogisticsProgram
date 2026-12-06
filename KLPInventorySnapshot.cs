@@ -18,14 +18,25 @@ namespace KerbalLogisticsProgram
         public string Body { get; private set; }
         public string Biome { get; private set; }
         public Vessel SourceVessel { get; private set; }
-        public bool AccessGranted { get; private set; }
+        public KlpAccessStatus AccessStatus { get; private set; }
+
+        public bool AccessGranted
+        {
+            get
+            {
+                return AccessStatus == KlpAccessStatus.Granted;
+            }
+        }
 
         public string Location
         {
             get
             {
-                if (!AccessGranted)
+                if (string.IsNullOrWhiteSpace(Body))
                     return "Unavailable";
+
+                if (string.IsNullOrWhiteSpace(Biome))
+                    return Body + ":Unknown";
 
                 return Body + ":" + Biome;
             }
@@ -65,6 +76,7 @@ namespace KerbalLogisticsProgram
         {
             Body = "";
             Biome = "";
+            AccessStatus = KlpAccessStatus.NoActiveVessel;
         }
 
         public static KlpInventorySnapshot Capture(Vessel vessel)
@@ -86,8 +98,8 @@ namespace KerbalLogisticsProgram
             snapshot.Biome =
                 KLPMailboxScenario.GetKlpBiome(vessel);
 
-            snapshot.AccessGranted =
-                KLPMailboxScenario.CanAccessMailbox(vessel);
+            snapshot.AccessStatus =
+                KLPMailboxScenario.EvaluateMailboxAccess(vessel);
 
             if (!snapshot.AccessGranted)
                 return snapshot;

@@ -14,6 +14,16 @@ using UnityEngine.EventSystems;
 
 namespace KerbalLogisticsProgram
 {
+    public enum KlpAccessStatus //Defined for determining access issues. 
+    {
+        Granted,
+        NoActiveVessel,
+        NoCelestialBody,
+        InvalidVesselType,
+        InvalidVesselSituation,
+        InvalidBiome
+    }
+
 
     [KSPScenario(ScenarioCreationOptions.AddToAllGames, GameScenes.FLIGHT, GameScenes.SPACECENTER, GameScenes.TRACKSTATION)]
     public class KLPMailboxScenario : ScenarioModule
@@ -60,19 +70,37 @@ namespace KerbalLogisticsProgram
         }
         public static bool CanAccessMailbox(Vessel vessel)
         {
-            if (vessel == null || vessel.mainBody == null)
-            {
-                return false;
-            }
+            return EvaluateMailboxAccess(vessel) ==
+                KlpAccessStatus.Granted;
+        }
+
+        public static KlpAccessStatus EvaluateMailboxAccess(Vessel vessel)
+        {
+            if (vessel == null)
+                return KlpAccessStatus.NoActiveVessel;
+
+            if (vessel.mainBody == null)
+                return KlpAccessStatus.NoCelestialBody;
 
             if (vessel.vesselType != VesselType.Station)
+                return KlpAccessStatus.InvalidVesselType;
+
+            switch (vessel.situation)
             {
-                return false;
+                case Vessel.Situations.ORBITING:
+                case Vessel.Situations.LANDED:
+                case Vessel.Situations.SPLASHED:
+                case Vessel.Situations.PRELAUNCH:
+                    break;
+
+                default:
+                    return KlpAccessStatus.InvalidVesselSituation;
             }
 
-            string biome = GetKlpBiome(vessel);
+            if (string.IsNullOrWhiteSpace(GetKlpBiome(vessel)))
+                return KlpAccessStatus.InvalidBiome;
 
-            return !string.IsNullOrWhiteSpace(biome);
+            return KlpAccessStatus.Granted;
         }
         public static bool CanAddResource(string body, string biome, string resourceName, double amount)
         {

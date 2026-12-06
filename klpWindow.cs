@@ -16,7 +16,6 @@ namespace KerbalLogisticsProgram
         //Vanilla Integration
         private ApplicationLauncherButton toolbarButton;
         private Texture2D toolbarIcon;
-
         private readonly KlpPalette palette = new KlpPalette();
         private KlpUIFactory uiFactory;
         private GameObject canvasObject;
@@ -47,27 +46,22 @@ namespace KerbalLogisticsProgram
         // Persistent search controls
         private InputField mailboxSearchInput;
         private InputField shippingSearchInput;
-
         private bool initialized;
+
         // Tab identifiers
+
+
         // Persistent resource row collections
-
-        private readonly List<KlpResourceRow> mailboxRows =
-            new List<KlpResourceRow>();
-
-        private readonly List<KlpResourceRow> shippingRows =
-            new List<KlpResourceRow>();
+        private readonly List<KlpResourceRow> mailboxRows = new List<KlpResourceRow>();
+        private readonly List<KlpResourceRow> shippingRows = new List<KlpResourceRow>();
 
         // Independent resource selections
-
         private string selectedMailboxResource = "";
         private string selectedShippingResource = "";
 
         // Scrollable inventory containers
-
         private RectTransform mailboxInventoryContent;
         private RectTransform shippingInventoryContent;
-
         private ScrollRect mailboxScroll;
         private ScrollRect shippingScroll;
 
@@ -86,44 +80,33 @@ namespace KerbalLogisticsProgram
             new Dictionary<string, double>();
 
         // Shipping destination state
-
         private Dropdown destinationDropdown;
-
         private string selectedDestination = "";
-
         private bool refreshingDestinations;
 
         // Refresh diagnostics
-
         private int snapshotRefreshCount;
 
         // Footer and access state
-
         private Text footerStatusText;
-        // Local transaction controls
 
+        // Local transaction control
         private InputField mailboxAmountInput;
-
         private Button depositButton;
         private Button withdrawButton;
-
         private Button allVesselButton;
         private Button maxWithdrawalButton;
 
         // Vessel storage information
-
         private Text vesselQuantityText;
         private Text vesselCapacityText;
         private Text vesselFreeCapacityText;
-
         private RectTransform vesselCapacityFill;
 
         // Mailbox storage information
-
         private Text mailboxQuantityText;
 
         // Transaction previews
-
         private Text depositPreviewText;
         private Text withdrawPreviewText;
         private KlpTransferPreview depositPreview;
@@ -131,10 +114,7 @@ namespace KerbalLogisticsProgram
 
 
         // Resource currently displayed in transaction panel
-
         private string displayedMailboxResource = "";
-
-
         private const float TransactionPanelWidth = 400f;
         private const float TabPanelPadding = 12f;
         private const float TabPanelGap = 12f;
@@ -157,6 +137,9 @@ namespace KerbalLogisticsProgram
         private double requestedShipmentAmount;
         private double approvedShipmentAmount;
 
+        //Access Info Window
+        private RectTransform accessDeniedPanel;
+        private Text accessDeniedReasonText;
 
 
         private enum KlpTab
@@ -448,6 +431,7 @@ namespace KerbalLogisticsProgram
             }
         }
 
+        //Main Window Generation
         private void BuildWindow()
         {
             if (initialized)
@@ -528,7 +512,6 @@ namespace KerbalLogisticsProgram
 
             //Debug.Log("[KLP] EventSystem available: " +(EventSystem.current != null));
         }
-
         private void BuildTitleBar()
         {
             RectTransform titleBar = uiFactory.CreatePanel(
@@ -590,7 +573,6 @@ namespace KerbalLogisticsProgram
             closeRect.sizeDelta = new Vector2(34, 34);
             closeRect.anchoredPosition = new Vector2(-5, 0);
         }
-
         private void BuildContent()
         {
             RectTransform content = uiFactory.CreatePanel(
@@ -638,6 +620,7 @@ namespace KerbalLogisticsProgram
 
             BuildMailboxTab();
             BuildShippingTab();
+            BuildAccessDeniedPanel(tabContainer);
 
             BuildFooter(content);
 
@@ -671,8 +654,7 @@ namespace KerbalLogisticsProgram
             resize.MaximumSize = MaximumWindowSize;
         }
 
-
-
+        //End Main Window Generation
 
         private void OnDisable()
         {
@@ -1696,6 +1678,64 @@ namespace KerbalLogisticsProgram
             shippingSearchInput.onValueChanged.AddListener(
                 OnShippingFilterChanged);
         }
+        private void BuildAccessDeniedPanel(RectTransform parent)
+        {
+            accessDeniedPanel = uiFactory.CreatePanel(
+                "AccessDeniedPanel",
+                parent,
+                palette.PanelBackground);
+
+            uiFactory.Stretch(accessDeniedPanel);
+
+            Text heading = uiFactory.CreateText(
+                "AccessDeniedHeading",
+                accessDeniedPanel,
+                "LOGISTICS ACCESS DENIED",
+                24,
+                palette.Error,
+                TextAnchor.MiddleCenter,
+                FontStyle.Bold);
+
+            uiFactory.PlaceTop(
+                heading.rectTransform,
+                24, 36, 20, 20);
+
+            accessDeniedReasonText = uiFactory.CreateText(
+                "AccessDeniedReason",
+                accessDeniedPanel,
+                "",
+                18,
+                palette.PrimaryText,
+                TextAnchor.MiddleCenter);
+
+            uiFactory.Stretch(
+                accessDeniedReasonText.rectTransform);
+
+            accessDeniedReasonText.rectTransform.offsetMin =
+                new Vector2(24, 64);
+
+            accessDeniedReasonText.rectTransform.offsetMax =
+                new Vector2(-24, -72);
+
+            Text instructions = uiFactory.CreateText(
+                "AccessDeniedInstructions",
+                accessDeniedPanel,
+                "Resolve the access restriction and click Refresh.",
+                14,
+                palette.SecondaryText,
+                TextAnchor.MiddleCenter);
+
+            RectTransform instructionsRect =
+                instructions.rectTransform;
+
+            instructionsRect.anchorMin = new Vector2(0, 0);
+            instructionsRect.anchorMax = new Vector2(1, 0);
+
+            instructionsRect.offsetMin = new Vector2(12, 12);
+            instructionsRect.offsetMax = new Vector2(-12, 48);
+
+            accessDeniedPanel.gameObject.SetActive(false);
+        }
 
 
         private Image CreateTabIndicator(RectTransform parent,Color color)
@@ -2199,6 +2239,12 @@ namespace KerbalLogisticsProgram
 
             shippingPanel.gameObject.SetActive(
                 allowed && activeTab == KlpTab.Shipping);
+
+            //What is shown if there is an access problem
+            accessDeniedPanel.gameObject.SetActive(!allowed);
+            accessDeniedReasonText.text = allowed
+                ? ""
+                : GetAccessDeniedMessage();
 
             footerStatusText.text =
                 allowed
@@ -3097,6 +3143,50 @@ namespace KerbalLogisticsProgram
                     "Shipment rejected. Review inventory.";
 
                 footerStatusText.color = palette.Error;
+            }
+        }
+
+        //Other Helpers
+        private string GetAccessDeniedMessage()
+        {
+            if (inventorySnapshot == null)
+                return "Inventory snapshot unavailable.";
+
+            Vessel vessel = inventorySnapshot.SourceVessel;
+
+            switch (inventorySnapshot.AccessStatus)
+            {
+                case KlpAccessStatus.NoActiveVessel:
+                    return "No active vessel is available.";
+
+                case KlpAccessStatus.NoCelestialBody:
+                    return "Unable to determine the vessel's celestial body.";
+
+                case KlpAccessStatus.InvalidVesselType:
+                    return
+                        "This vessel is not classified as a Station.\n\n" +
+                        "Current vessel type: " + vessel.vesselType +
+                        "\nRequired vessel type: Station\n\n" +
+                        "Change the vessel classification to Station.";
+
+                case KlpAccessStatus.InvalidVesselSituation:
+                    return
+                        "The vessel is not in a valid logistics situation.\n\n" +
+                        "Current situation: " + vessel.situation +
+                        "\n\n" +
+                        "The vessel must be landed, splashed, " +
+                        "in orbit or awaiting launch.";
+
+                case KlpAccessStatus.InvalidBiome:
+                    return
+                        "Unable to resolve the vessel's logistics biome.\n\n" +
+                        "Celestial body: " + inventorySnapshot.Body;
+
+                case KlpAccessStatus.Granted:
+                    return "";
+
+                default:
+                    return "Unknown access restriction.";
             }
         }
 
