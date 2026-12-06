@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
+using System.Linq;
 
 namespace KerbalLogisticsProgram
 {
@@ -13,7 +14,13 @@ namespace KerbalLogisticsProgram
         }
 
 
-        private static bool TryPlanResourceTransfer(Vessel vessel, string resourceName, double requestedAmount, bool isDeposit, out List<ResourceChange> changes, out double transferAmount)
+        private static bool TryPlanResourceTransfer(
+            Vessel vessel,
+            string resourceName,
+            double requestedAmount,
+            bool isDeposit,
+            out List<ResourceChange> changes,
+            out double transferAmount)
         {
             changes = new List<ResourceChange>();
             transferAmount = 0;
@@ -27,15 +34,16 @@ namespace KerbalLogisticsProgram
 
             double remaining = requestedAmount;
 
-            foreach (Part part in vessel.parts)
+            // Prioritize resources in the largest containers.
+            var resources = vessel.parts
+                .Where(part => part != null)
+                .Select(part => part.Resources[resourceName])
+                .Where(resource => resource != null)
+                .OrderByDescending(resource => resource.maxAmount)
+                .ToList();
+
+            foreach (PartResource resource in resources)
             {
-                PartResource resource = part.Resources[resourceName];
-
-                if (resource == null)
-                {
-                    continue;
-                }
-
                 double current = resource.amount;
                 double capacity = resource.maxAmount;
 
